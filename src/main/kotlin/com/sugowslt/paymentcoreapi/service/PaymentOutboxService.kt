@@ -19,6 +19,11 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 import java.time.Instant
 
+enum class CancellationSource(val eventType: String) {
+    API("PAYMENT_CANCELED"),
+    WEBHOOK("PAYMENT_CANCELED_BY_WEBHOOK"),
+}
+
 @Service
 class PaymentOutboxService @Autowired constructor(
     private val paymentOutboxEventRepository: PaymentOutboxEventRepository,
@@ -59,8 +64,13 @@ class PaymentOutboxService @Autowired constructor(
     }
 
     @Transactional
-    fun enqueueCancellation(payment: Payment, cancellation: PaymentCancellation, canceledAt: Instant) {
-        paymentOutboxEventRepository.save(createEvent(payment, "PAYMENT_CANCELED"))
+    fun enqueueCancellation(
+        payment: Payment,
+        cancellation: PaymentCancellation,
+        canceledAt: Instant,
+        source: CancellationSource = CancellationSource.API,
+    ) {
+        paymentOutboxEventRepository.save(createEvent(payment, source.eventType))
         val adjustment = settlementLedgerService.createCancellationAdjustment(payment, cancellation, canceledAt)
             ?: return
         paymentOutboxEventRepository.save(

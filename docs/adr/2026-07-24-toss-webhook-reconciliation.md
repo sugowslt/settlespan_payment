@@ -12,7 +12,9 @@
 - 상태 매핑은 다음과 같이 제한합니다.
   - `DONE` + `PENDING` → `APPROVED`
   - `EXPIRED`/`ABORTED` + `PENDING` → `FAILED`
-  - `CANCELED` + `APPROVED` → `CANCELED`
+  - `CANCELED` + `APPROVED` → 남은 금액만 취소하고 `CANCELED`로 변경
+    - 취소 웹훅의 `paymentKey`와 승인 시 저장한 `providerTransactionId`가 모두 있고 서로 다르면 `IGNORED_PAYMENT_KEY_MISMATCH`로 기록합니다. 결제와 정산 내역은 바뀌지 않습니다.
+    - 재처리할 때도 같은 기준을 적용합니다. 어느 한쪽에 키가 없거나 공백이면 기존처럼 주문 ID와 결제 상태를 기준으로 처리합니다.
   - 나머지 조합 → 상태 변경 없이 기록
 
 ## 선택 이유

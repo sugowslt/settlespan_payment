@@ -11,8 +11,10 @@ import com.sugowslt.paymentcoreapi.exception.InvalidWebhookException
 import com.sugowslt.paymentcoreapi.repository.PaymentRepository
 import com.sugowslt.paymentcoreapi.repository.PaymentCancellationRepository
 import com.sugowslt.paymentcoreapi.repository.PaymentWebhookEventRepository
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.time.LocalDateTime
 
 @Service
@@ -22,6 +24,7 @@ class PaymentWebhookService(
     private val objectMapper: ObjectMapper,
     private val paymentOutboxService: PaymentOutboxService,
     private val paymentCancellationRepository: PaymentCancellationRepository,
+    @Qualifier("settlementClock") private val settlementClock: Clock,
 ) {
 
     @Transactional
@@ -54,10 +57,11 @@ class PaymentWebhookService(
 
     @Transactional
     fun replay(transmissionId: String): PaymentWebhookResponse {
-        val event = webhookEventRepository.findByTransmissionId(transmissionId.trim())
+        val event = webhookEventRepository.findLockedByTransmissionId(transmissionId.trim())
             ?: throw InvalidWebhookException("webhook event not found. transmissionId=$transmissionId")
 
-        if (event.outcome.startsWith("PROCESSED_") || event.outcome.startsWith("REPROCESSED_")) {
+        val outcome = normalizedOutcome(event.outcome)
+        if (outcome.startsWith("PROCESSED_") || outcome.startsWith("REPROCESSED_")) {
             return PaymentWebhookResponse(result = "ALREADY_PROCESSED")
         }
 
@@ -72,23 +76,28 @@ class PaymentWebhookService(
 
     @Transactional(readOnly = true)
     fun metrics(): PaymentWebhookMetricsResponse {
+        val counts = webhookEventRepository.countByOutcome()
+        fun count(prefix: String) = counts.filter { normalizedOutcome(it.outcome).startsWith(prefix) }.sumOf { it.total }
+
         return PaymentWebhookMetricsResponse(
-            totalEvents = webhookEventRepository.count(),
-            processedEvents = webhookEventRepository.countByOutcomeStartingWith("PROCESSED_"),
-            reprocessedEvents = webhookEventRepository.countByOutcomeStartingWith("REPROCESSED_"),
-            ignoredEvents = webhookEventRepository.countByOutcomeStartingWith("IGNORED_"),
+            totalEvents = counts.sumOf { it.total },
+            processedEvents = count("PROCESSED_"),
+            reprocessedEvents = count("REPROCESSED_"),
+            ignoredEvents = count("IGNORED_"),
         )
     }
+
+    // Older rows marked even unsuccessful retries as REPROCESSED_IGNORED_*.
+    private fun normalizedOutcome(outcome: String): String =
+        if (outcome.startsWith("REPROCESSED_IGNORED_")) outcome.removePrefix("REPROCESSED_") else outcome
 
     private fun applyEvent(
         event: PaymentWebhookEvent,
         request: TossPaymentStatusWebhookRequest,
         replay: Boolean,
     ): PaymentWebhookResponse {
-        val prefix = if (replay) "REPROCESSED_" else ""
-
         if (request.eventType != "PAYMENT_STATUS_CHANGED") {
-            event.outcome = "${prefix}IGNORED_EVENT_TYPE"
+            event.outcome = "IGNORED_EVENT_TYPE"
             event.processedAt = LocalDateTime.now()
             return PaymentWebhookResponse(result = "IGNORED")
         }
@@ -98,7 +107,7 @@ class PaymentWebhookService(
 
         val payment = paymentRepository.findByOrderIdAndDeletedFalseForUpdate(orderIdValue)
         if (payment == null) {
-            event.outcome = "${prefix}IGNORED_PAYMENT_NOT_FOUND"
+            event.outcome = "IGNORED_PAYMENT_NOT_FOUND"
             event.processedAt = LocalDateTime.now()
             return PaymentWebhookResponse(result = "IGNORED")
         }
@@ -123,11 +132,18 @@ class PaymentWebhookService(
                 }
             }
             "CANCELED" -> {
-                if (payment.status == PaymentStatus.APPROVED) {
+                val approvedKey = payment.providerTransactionId
+                val webhookKey = request.data.paymentKey
+                if (payment.status != PaymentStatus.APPROVED) {
+                    "IGNORED_STATUS"
+                } else if (!approvedKey.isNullOrBlank() && !webhookKey.isNullOrBlank() && approvedKey != webhookKey) {
+                    "IGNORED_PAYMENT_KEY_MISMATCH"
+                } else {
                     val cancellationKey = "webhook-${event.transmissionId}"
                     val remainingAmount = payment.amount.subtract(payment.canceledAmount)
+                    val canceledAt = settlementClock.instant()
                     payment.applyCancellation(remainingAmount, cancellationKey)
-                    paymentCancellationRepository.save(
+                    val cancellation = paymentCancellationRepository.save(
                         PaymentCancellation(
                             paymentId = payment.id,
                             cancellationIdempotencyKey = cancellationKey,
@@ -135,21 +151,21 @@ class PaymentWebhookService(
                             cancelReason = "Toss status webhook",
                         ),
                     )
-                    paymentOutboxService.enqueuePaymentEvent(payment, "PAYMENT_CANCELED_BY_WEBHOOK")
+                    paymentOutboxService.enqueueCancellation(
+                        payment, cancellation, canceledAt, CancellationSource.WEBHOOK,
+                    )
                     "PROCESSED_CANCELED"
-                } else {
-                    "IGNORED_STATUS"
                 }
             }
             else -> "IGNORED_STATUS"
         }
 
-        event.outcome = if (replay) {
+        event.outcome = if (replay && baseResult.startsWith("PROCESSED_")) {
             "REPROCESSED_${baseResult.removePrefix("PROCESSED_")}"
         } else {
             baseResult
         }
         event.processedAt = LocalDateTime.now()
-        return PaymentWebhookResponse(result = if (replay) event.outcome else baseResult)
+        return PaymentWebhookResponse(result = event.outcome)
     }
 }

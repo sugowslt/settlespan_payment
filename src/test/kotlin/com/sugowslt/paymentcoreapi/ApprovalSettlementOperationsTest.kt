@@ -2,6 +2,7 @@ package com.sugowslt.paymentcoreapi
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sugowslt.paymentcoreapi.entity.OutboxStatus
+import com.sugowslt.paymentcoreapi.repository.PaymentCancellationRepository
 import com.sugowslt.paymentcoreapi.repository.PaymentOutboxEventRepository
 import com.sugowslt.paymentcoreapi.security.InternalOperationsAuthorizer
 import org.assertj.core.api.Assertions.assertThat
@@ -21,6 +22,8 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -55,6 +58,12 @@ class ApprovalSettlementOperationsTest {
 
     @Autowired
     private lateinit var outbox: PaymentOutboxEventRepository
+
+    @Autowired
+    private lateinit var transactions: PlatformTransactionManager
+
+    @Autowired
+    private lateinit var cancellations: PaymentCancellationRepository
 
     @MockBean
     private lateinit var kafka: KafkaTemplate<String, String>
@@ -273,6 +282,135 @@ class ApprovalSettlementOperationsTest {
         val expected = if (statuses.first() == 200) "-6000.00" to "-5820.00" else "-5000.00" to "-4850.00"
         assertThat(adjustment.path("grossAmount").textValue() to adjustment.path("settlementAmount").textValue())
             .isEqualTo(expected)
+    }
+
+    @Test
+    fun `final webhook settles only the remaining balance after a partial API cancellation`() {
+        val approvalTime = Instant.parse("2026-11-23T14:59:59.999Z")
+        Mockito.`when`(clock.instant()).thenReturn(approvalTime)
+        val paymentId = approve(807, "10000.00")
+        cancel(paymentId, UUID.randomUUID().toString(), "3000.00")
+
+        val midnight = approvalTime.plusMillis(1)
+        Mockito.`when`(clock.instant()).thenReturn(midnight)
+        cancellationWebhook(807, "final-807", "PROCESSED_CANCELED")
+        cancellationWebhook(807, "final-807", "DUPLICATE")
+        cancellationWebhook(807, "another-807", "IGNORED_STATUS")
+        replayWebhook("final-807", "ALREADY_PROCESSED")
+
+        mvc.get("/api/v1/payments/$paymentId").andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("CANCELED") }
+            jsonPath("$.canceledAmount") { value(10000.0) }
+        }
+        val first = onlyAdjustment("2026-11-23", paymentId)
+        val last = onlyAdjustment("2026-11-24", paymentId)
+        assertThat(first.path("settlementAmount").textValue()).isEqualTo("-2910.00")
+        assertThat(last.path("grossAmount").textValue()).isEqualTo("-7000.00")
+        assertThat(last.path("settlementAmount").textValue()).isEqualTo("-6790.00")
+        assertThat(last.path("requestedAtEpochMs").asLong()).isEqualTo(midnight.toEpochMilli())
+        assertThat(last.path("cancellationId")).isNotEqualTo(first.path("cancellationId"))
+        mvc.get("$operations?date=2026-11-23") { header(InternalOperationsAuthorizer.TOKEN_HEADER, token) }
+            .andExpect {
+                status { isOk() }
+                jsonPath("$[0].settlementAmount") { value("9700.00") }
+            }
+
+        val events = outbox.findAll().filter { mapper.readTree(it.payload).path("paymentId").asText() == paymentId }
+        assertThat(events.filter { it.eventType.startsWith("PAYMENT_CANCELED") }.map { it.eventType })
+            .containsExactlyInAnyOrder("PAYMENT_CANCELED", "PAYMENT_CANCELED_BY_WEBHOOK")
+        val adjustments = events.filter { it.eventType == "CANCELLATION_SETTLEMENT_REQUESTED" }
+        assertThat(adjustments.map { mapper.readTree(it.payload) }).containsExactlyInAnyOrder(first, last)
+
+        val cancellationId = last.path("cancellationId").textValue()
+        Mockito.doReturn(CompletableFuture.completedFuture(Mockito.mock(SendResult::class.java)))
+            .`when`(kafka).send(anyString(), anyString(), anyString())
+        repeat(2) {
+            mvc.post("$operations/adjustments/$cancellationId/replay") {
+                header(InternalOperationsAuthorizer.TOKEN_HEADER, token)
+            }.andExpect { status { isAccepted() } }
+        }
+        Mockito.verify(kafka, Mockito.times(2))
+            .send("payment-cancellation-settlement.v1", paymentId, mapper.writeValueAsString(last))
+    }
+
+    @Test
+    fun `replay of an early webhook reverses the full approval once`() {
+        Mockito.`when`(clock.instant()).thenReturn(Instant.parse("2026-11-25T03:00:00Z"))
+        cancellationWebhook(808, "early-808", "IGNORED")
+        val paymentId = approve(808)
+        replayWebhook("early-808", "REPROCESSED_CANCELED")
+        replayWebhook("early-808", "ALREADY_PROCESSED")
+
+        val adjustment = onlyAdjustment("2026-11-25", paymentId)
+        assertThat(adjustment.path("grossAmount").textValue()).isEqualTo("-100.00")
+        assertThat(adjustment.path("settlementAmount").textValue()).isEqualTo("-97.00")
+    }
+
+    @Test
+    fun `rolling back a webhook cancels its receipt history adjustment and both outbox writes`() {
+        Mockito.`when`(clock.instant()).thenReturn(Instant.parse("2026-11-26T03:00:00Z"))
+        val paymentId = approve(809)
+        val before = outbox.count()
+        val previousCancellations = cancellations.count()
+
+        TransactionTemplate(transactions).executeWithoutResult { transaction ->
+            cancellationWebhook(809, "rolled-back-809", "PROCESSED_CANCELED")
+            onlyAdjustment("2026-11-26", paymentId)
+            assertThat(outbox.count()).isEqualTo(before + 2)
+            transaction.setRollbackOnly()
+        }
+
+        mvc.get("/api/v1/payments/$paymentId").andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("APPROVED") }
+            jsonPath("$.canceledAmount") { value(0.0) }
+        }
+        assertThat(outbox.count()).isEqualTo(before)
+        assertThat(cancellations.count()).isEqualTo(previousCancellations)
+        mvc.get("$operations/adjustments?date=2026-11-26") {
+            header(InternalOperationsAuthorizer.TOKEN_HEADER, token)
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$") { isEmpty() }
+        }
+        cancellationWebhook(809, "rolled-back-809", "PROCESSED_CANCELED")
+        onlyAdjustment("2026-11-26", paymentId)
+    }
+
+    private fun onlyAdjustment(date: String, paymentId: String) =
+        mvc.get("$operations/adjustments?date=$date") {
+            header(InternalOperationsAuthorizer.TOKEN_HEADER, token)
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(1) }
+            jsonPath("$[0].paymentId") { value(paymentId) }
+        }.andReturn().response.contentAsString.let { mapper.readTree(it)[0] }
+
+    private fun cancellationWebhook(orderId: Int, transmissionId: String, expected: String) {
+        mvc.post("/api/v1/webhooks/toss/payments") {
+            header("tosspayments-webhook-transmission-id", transmissionId)
+            contentType = MediaType.APPLICATION_JSON
+            content = """
+                {
+                  "eventType": "PAYMENT_STATUS_CHANGED",
+                  "createdAt": "2026-11-23T15:00:00Z",
+                  "data": {"orderId": "$orderId", "status": "CANCELED"}
+                }
+            """.trimIndent()
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.result") { value(expected) }
+        }
+    }
+
+    private fun replayWebhook(transmissionId: String, expected: String) {
+        mvc.post("/api/v1/internal/webhooks/$transmissionId/replay") {
+            header(InternalOperationsAuthorizer.TOKEN_HEADER, token)
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.result") { value(expected) }
+        }
     }
 
     private fun cancel(paymentId: String, key: String, amount: String) {

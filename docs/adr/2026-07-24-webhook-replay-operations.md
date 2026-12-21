@@ -8,7 +8,9 @@
 
 - 웹훅 원문 JSON을 `payment_webhook_events.payload`에 저장합니다.
 - `IGNORED_PAYMENT_NOT_FOUND` 등 미처리 이벤트는 transmission ID로 재처리할 수 있습니다.
-- 이미 `PROCESSED_` 또는 `REPROCESSED_` 상태인 이벤트는 `ALREADY_PROCESSED`로 반환해 중복 보정을 막습니다.
+- 승인 대기 중인 결제의 취소 웹훅을 재처리하면 `IGNORED_STATUS`로 남습니다. 승인 후 같은 전송 ID로 다시 시도할 수 있습니다.
+- 같은 전송 ID로 재처리할 때는 웹훅 행을 잠근 뒤 결과를 확인합니다. 결제 상태에 이미 반영한 건(`PROCESSED_*`, `REPROCESSED_*`)에만 `ALREADY_PROCESSED`를 반환합니다.
+- 이전 버전의 `REPROCESSED_IGNORED_*`는 결제 상태에 반영하지 못한 건입니다. 무시 건으로 집계하고 재처리를 허용합니다.
 - 재처리와 지표 endpoint는 `PAYMENT_WEBHOOK_REPLAY_TOKEN`과 `X-Webhook-Replay-Token`으로 보호합니다.
 - 지표는 전체·처리·재처리·무시 이벤트 수만 제공하며, 외부 SaaS로 전송하지 않습니다.
 

@@ -55,7 +55,9 @@ class SettlementLedgerService(
         cancellation: PaymentCancellation,
         canceledAt: Instant,
     ): CancellationSettlementAdjustment? {
-        val approval = paymentSettlementRepository.findByPaymentId(payment.id) ?: return null
+        // A webhook may have started an InnoDB snapshot before it waited for the payment lock.
+        // Read the approval committed by that writer, not a stale "missing" result.
+        val approval = paymentSettlementRepository.findLockedByPaymentId(payment.id) ?: return null
         val previous = payment.canceledAmount.subtract(cancellation.cancelAmount)
         val previousNet = if (previous.signum() == 0) BigDecimal.ZERO
             else settlementAmountCalculator.calculate(previous, approval.feeRateBps).settlementAmount
