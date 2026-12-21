@@ -54,10 +54,9 @@ class PaymentService @Autowired constructor(
 
     @Transactional
     fun deletePayment(paymentId: Long) {
-        val payment = paymentRepository.findByIdAndDeletedFalse(paymentId)
-            ?: throw PaymentNotFoundException("payment not found. id=$paymentId")
-
-        payment.markDeleted()
+        if (paymentRepository.softDelete(paymentId) == 0) {
+            throw PaymentNotFoundException("payment not found. id=$paymentId")
+        }
     }
 
     @Transactional(noRollbackFor = [PaymentGatewayRejectedException::class])
