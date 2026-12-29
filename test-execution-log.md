@@ -167,7 +167,7 @@
 - 승인 경로의 `PESSIMISTIC_WRITE` 잠금이 실제 MySQL 트랜잭션에서 동작하는지 확인했습니다.
 - 테스트는 로컬 2개 요청 기준이며, 운영 규모의 부하·잠금 대기시간·타임아웃 성능을 의미하지 않습니다.
 
-## 2026-07-24 (PG gateway 경계 및 오류 분류)
+## 2026-07-24 (PG 어댑터 경계 및 오류 분류)
 
 ### Change
 
@@ -186,14 +186,14 @@
 
 ### Notes
 
-- 실제 Toss API와 인증정보는 사용하지 않았습니다.
-- HTTP adapter, 타임아웃·재시도 정책, `paymentKey` 매핑은 아래 Toss adapter 검증에서 반영했습니다.
+- 실제 PG API와 인증정보는 사용하지 않았습니다.
+- HTTP adapter, 타임아웃·재시도 정책, `paymentKey` 매핑은 아래 PG 어댑터 검증에서 반영했습니다.
 
-## 2026-07-24 (Toss HTTP adapter mock 검증)
+## 2026-07-24 (PG HTTP adapter mock 검증)
 
 ### Validation
 
-- Toss 승인 요청 endpoint: `/v1/payments/confirm`
+- PG 승인 요청 endpoint: `/v1/payments/confirm`
 - Basic 인증 헤더와 `Idempotency-Key` 검증
 - `paymentKey/orderId/amount` 요청 본문 검증
 - 5xx 응답 1회 재시도 검증
@@ -204,11 +204,11 @@
 
 ### Notes
 
-- `PAYMENT_GATEWAY_PROVIDER=toss`일 때만 Toss adapter가 활성화됩니다.
+- `PAYMENT_GATEWAY_PROVIDER` 값이 [외부 결제사 설정](src/main/kotlin/com/sugowslt/paymentcoreapi/gateway/HttpPaymentGatewayConfiguration.kt)과 일치할 때만 HTTP 어댑터가 활성화됩니다.
 - 기본값은 외부 네트워크를 사용하지 않는 `local` provider입니다.
-- 실제 Toss API 호출은 수행하지 않았습니다.
+- 실제 PG API 호출은 수행하지 않았습니다.
 
-## 2026-07-24 (Toss 결제 상태 웹훅 보정 검증)
+## 2026-07-24 (결제 상태 웹훅 보정 검증)
 
 ### Validation
 
@@ -222,7 +222,7 @@
 
 ### Notes
 
-- 실제 Toss 서버와 통신하지 않고 로컬 통합 테스트로 검증했습니다.
+- 실제 PG 서버와 통신하지 않고 로컬 통합 테스트로 검증했습니다.
 - 결제 상태 웹훅에는 공식 서명 헤더가 제공되지 않는 현재 문서 기준으로 transmission ID 중복 방지와 상태 보정에 집중했습니다.
 
 ## 2026-07-24 (웹훅 재처리·운영 지표 검증)
@@ -256,7 +256,7 @@
 
 - `publish`는 외부 Kafka 발행이 아닌 로컬 DB 상태 전환 시뮬레이션입니다.
 - 대시보드는 `운영 대시보드` 탭에서 웹훅·아웃박스 지표를 조회합니다.
-- 실제 Toss API, 외부 브로커, 유료 서비스는 사용하지 않았습니다.
+- 실제 PG API, 외부 브로커, 유료 서비스는 사용하지 않았습니다.
 
 ## 2026-07-24 (프로젝트 Walkthrough 대시보드 검증)
 
@@ -304,21 +304,21 @@
 - 수동 재처리는 실제 broker를 호출하지 않고 DB 상태와 로컬 publisher 경계를 검증합니다.
 - 외부 비용이 발생하는 서비스와 실결제 API는 사용하지 않았습니다.
 
-## 2026-07-24 (Toss 결제 취소 gateway 경계 검증)
+## 2026-07-24 (PG 결제 취소 gateway 경계 검증)
 
 ### Validation
 
 - 승인된 결제 취소 시 gateway 성공 후 `CANCELED` 전환 확인
 - gateway 취소 거절 시 내부 결제가 `APPROVED`로 유지되는 단위 테스트 추가
-- Toss cancel endpoint, Basic 인증, `cancelReason`, 취소 idempotency key 요청 검증
-- Toss 취소 provider transaction id 누락 시 사전 요청 오류 확인
+- PG cancel endpoint, Basic 인증, `cancelReason`, 취소 idempotency key 요청 검증
+- PG 취소 provider transaction id 누락 시 사전 요청 오류 확인
 - H2 기준 전체 테스트 47개 성공
 - MySQL 기준 전체 테스트 47개 성공
 
 ### Notes
 
-- Toss HTTP 요청은 `MockRestServiceServer`로만 검증했습니다.
-- 기본 provider는 `local`이며 실제 Toss 인증정보·실결제·유료 서비스는 사용하지 않았습니다.
+- PG HTTP 요청은 `MockRestServiceServer`로만 검증했습니다.
+- 기본 provider는 `local`이며 실제 PG 인증정보·실결제·유료 서비스는 사용하지 않았습니다.
 
 ## 2026-07-24 (결제 취소 멱등성 검증)
 
@@ -334,7 +334,7 @@
 ### Notes
 
 - 웹훅 취소 보정은 transmission ID를 별도 취소 식별자로 사용합니다.
-- 실제 Toss API와 유료 서비스는 사용하지 않았습니다.
+- 실제 PG API와 유료 서비스는 사용하지 않았습니다.
 
 ## 2026-07-24 (부분 취소·취소 이력 검증)
 
@@ -343,14 +343,14 @@
 - 부분 취소 금액 3,000원 후 잔액 취소 시 `APPROVED → CANCELED` 전환 확인
 - `canceledAmount` 누적 응답과 `payment_cancellations` 저장 확인
 - 남은 금액 초과 취소 요청 `400 INVALID_PAYMENT_CANCELLATION` 확인
-- Toss mock 요청에 `cancelAmount` 전달 확인
+- PG mock 요청에 `cancelAmount` 전달 확인
 - H2 기준 전체 테스트 52개 성공
 - MySQL 기준 전체 테스트 52개 성공
 
 ### Notes
 
 - 현재는 전액·부분 취소만 지원하며 가상계좌 환불 계좌는 별도 범위입니다.
-- 실제 Toss API, 외부 비용 서비스는 사용하지 않았습니다.
+- 실제 PG API, 외부 비용 서비스는 사용하지 않았습니다.
 - 부분 취소 이력 mock 오류와 해결 과정은 [트러블슈팅 기록](docs/troubleshooting/2026-07-24-partial-cancellation-test-mock.md)에 남겼습니다.
 
 ## 2026-07-24 (아웃박스 자동 worker·동시 실행 방지 검증)
@@ -376,14 +376,14 @@
 - token 없는 감사 이력 조회가 `403 WEBHOOK_REPLAY_FORBIDDEN`을 반환하는지 확인
 - 아웃박스 publish 성공 이력에 `OUTBOX_PUBLISH`, `SUCCESS`가 저장되는지 확인
 - 웹훅 replay 이력에 대상 transmission ID와 요청 traceId가 저장되는지 확인
-- `prod` 프로파일의 `ddl-auto=validate`, Toss provider, worker 활성화 기본값 확인
+- `prod` 프로파일의 `ddl-auto=validate`, 외부 결제사 설정, worker 활성화 기본값 확인
 - H2 기준 전체 테스트 56개 성공, 실패 0개, 오류 0개, skipped 0개
 - MySQL 기준 전체 테스트 56개 성공, 실패 0개, 오류 0개, skipped 0개
 
 ### Notes
 
-- replay token과 Toss secret은 저장하지 않고 환경변수로만 주입합니다.
-- 외부 Toss API, 외부 감사 서비스, 유료 서비스는 사용하지 않았습니다.
+- replay token과 PG secret은 저장하지 않고 환경변수로만 주입합니다.
+- 외부 PG API, 외부 감사 서비스, 유료 서비스는 사용하지 않았습니다.
 
 ## 2026-07-26 (운영 감사 이력 대시보드 연동)
 
@@ -433,7 +433,7 @@
 
 - 기존 Payment API, entity, migration은 변경하지 않았습니다.
 - 실제 정산 원장·지급 상태·가맹점별 수수료율은 후속 범위로 남겼습니다.
-- 외부 Toss API, 실결제, 유료 서비스는 사용하지 않았습니다.
+- 외부 PG API, 실결제, 유료 서비스는 사용하지 않았습니다.
 
 ## 2026-07-26 (Redis 승인 멱등성·정산 원장·승인 이벤트)
 
@@ -455,7 +455,7 @@
 ### Constraints
 
 - Redis 실제 연결과 MySQL V3 migration은 Compose 환경에서 검증했습니다. 다중 애플리케이션 인스턴스 부하 측정은 후속 범위입니다.
-- Kafka와 외부 Toss API, 실결제, 유료 서비스는 호출하지 않았습니다.
+- Kafka와 외부 PG API, 실결제, 유료 서비스는 호출하지 않았습니다.
 
 ## 2026-07-26 (로컬 부하 테스트·Docker Compose 구성)
 
@@ -511,7 +511,7 @@
 
 ### Constraints
 
-- 외부 Toss API, 실결제, Kafka, 클라우드 DB, 유료 서비스는 사용하지 않았습니다.
+- 외부 PG API, 실결제, Kafka, 클라우드 DB, 유료 서비스는 사용하지 않았습니다.
 - Compose 컨테이너는 현재 검증을 위해 실행 중이며, 기존 작업 트리의 변경사항은 커밋·push하지 않았습니다.
 
 ## 2026-07-29 (NEXT-36 prod 데이터소스 설정 하드닝)
@@ -533,15 +533,15 @@
 
 ### Constraints
 
-- 실제 Toss API, 실결제, Kafka, 클라우드 DB, 유료 서비스는 사용하지 않았습니다.
+- 실제 PG API, 실결제, Kafka, 클라우드 DB, 유료 서비스는 사용하지 않았습니다.
 - GitHub Actions는 push·실행하지 않았고, 기존 작업 트리 변경사항도 커밋·push하지 않았습니다.
 
-## 2026-07-29 (NEXT-37 Toss gateway 장애 분류 회귀 테스트)
+## 2026-07-29 (NEXT-37 Payment gateway 장애 분류 회귀 테스트)
 
 ### Validation
 
-- Toss gateway 단위 테스트에서 4xx 응답의 거절 변환과 무재시도 확인
-- Toss gateway 단위 테스트에서 timeout의 설정 횟수 재시도와 일시 장애 변환 확인
+- Payment gateway 단위 테스트에서 4xx 응답의 거절 변환과 무재시도 확인
+- Payment gateway 단위 테스트에서 timeout의 설정 횟수 재시도와 일시 장애 변환 확인
 - H2 전체 테스트 69개 성공, 실패 0개, 오류 0개, skipped 0개
 - Compose MySQL·Redis `prod` 전체 테스트 69개 성공, 실패 0개, 오류 0개, skipped 0개
 - Docker Compose MySQL·Redis 컨테이너 healthy 상태 유지 확인
@@ -555,7 +555,7 @@
 
 ### Constraints
 
-- 실제 Toss API·secret key·실결제·Kafka·클라우드 DB·유료 서비스는 사용하지 않았습니다.
+- 실제 PG API·secret key·실결제·Kafka·클라우드 DB·유료 서비스는 사용하지 않았습니다.
 - GitHub Actions는 push·실행하지 않았고, 기존 작업 트리 변경사항은 커밋·push하지 않았습니다.
 
 ## 2026-07-29 (NEXT-38 ~ NEXT-44 운영 준비 최종 검증)
@@ -597,7 +597,7 @@
 
 ### Constraints
 
-- 실제 Toss API·secret key·실결제·Kafka·클라우드 DB·유료 외부 서비스는 사용하지 않았습니다.
+- 실제 PG API·secret key·실결제·Kafka·클라우드 DB·유료 외부 서비스는 사용하지 않았습니다.
 - GitHub Actions 실행과 GitHub push는 하지 않았습니다.
 
 ## 2026-08-02 (NEXT-45 ~ NEXT-47 OpenAPI 계약 정리)
@@ -605,10 +605,10 @@
 ### Validation
 
 - `PaymentControllerIntegrationTest` 실행 결과: 35개 성공, 실패 0개, 오류 0개, skipped 0개
-- `/api-docs` 응답의 title `Kotlin Payment Core API` 확인
+- `/api-docs` 응답의 title `SettleSpan Payment API` 확인
 - `/api-docs` 응답의 version `v1` 확인
 - 결제 목록·승인·아웃박스 재시도 path와 operation summary 확인
-- Docker·실제 Toss API·실결제·Kafka·유료 외부 서비스는 사용하지 않음
+- Docker·실제 PG API·실결제·Kafka·유료 외부 서비스는 사용하지 않음
 
 ### Troubleshooting
 
@@ -625,8 +625,8 @@ OpenAPI 전체 JSON을 문자열로 고정하지 않고 핵심 경로만 회귀 
 - H2 전체 테스트: 75개 성공, 실패 0개, 오류 0개, skipped 0개
 - Dashboard `npm run build`: Vite production build 성공
 - `git diff --check`: 오류 없음
-- Docker는 이번 최종 검증에서 사용하지 않았고, 실제 Toss API·실결제·Kafka·유료 외부 서비스도 호출하지 않았습니다.
+- Docker는 이번 최종 검증에서 사용하지 않았고, 실제 PG API·실결제·Kafka·유료 외부 서비스도 호출하지 않았습니다.
 
 ### Completion Decision
 
-기능 구현과 로컬 검증 기준을 충족했으므로 현재 작업 트리를 release candidate로 취급합니다. 이후에는 실제 오류 수정과 검증 보강만 반영하고, Kafka·실제 Toss·Kubernetes·클라우드 배포는 별도 후속 범위로 유지합니다.
+기능 구현과 로컬 검증 기준을 충족했으므로 현재 작업 트리를 release candidate로 취급합니다. 이후에는 실제 오류 수정과 검증 보강만 반영하고, Kafka·실제 결제사 연동·Kubernetes·클라우드 배포는 별도 후속 범위로 유지합니다.
