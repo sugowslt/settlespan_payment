@@ -1,5 +1,5 @@
 {
-  "name": "kotlin-payment-core-api",
+  "name": "settlespan_payment",
   "private": true,
   "scripts": {
     "dev": "node server.js viewer.html",

@@ -25,7 +25,7 @@ const projects = [
   {
     id: 'project1',
     badge: 'Project 1',
-    title: 'Payment Core API',
+    title: 'SettleSpan Payment API',
     subtitle: '결제 도메인을 중심으로 상태 전이와 API 품질을 정리한 프로젝트',
     stage: '완료',
     highlight: 'cursor 기반 조회 최적화와 traceId 추적까지 포함한 결제 코어 API입니다.',
@@ -49,7 +49,7 @@ const projects = [
   {
     id: 'project2',
     badge: 'Project 2',
-    title: 'Order Settlement Async',
+    title: 'SettleSpan Settlement',
     subtitle: '이벤트 기반 주문·정산 흐름과 확장성 실험을 담은 프로젝트',
     stage: '완료',
     highlight: '로컬 환경에서 1800 RPS까지 검증한 비동기 이벤트 처리 실험 프로젝트입니다.',
@@ -73,7 +73,7 @@ const projects = [
   {
     id: 'project3',
     badge: 'Project 3',
-    title: 'Backend Observability Lab',
+    title: 'SettleSpan Observability',
     subtitle: '관측성, 알림, 장애 드릴, 오탐률 검증을 함께 다룬 프로젝트',
     stage: '완료',
     highlight: 'Prometheus, Grafana, trace 로그, 드릴 자동화를 하나의 운영 흐름으로 연결했습니다.',
@@ -103,7 +103,7 @@ const showcaseSummary = {
 
 const demoChecklist = [
   {
-    name: 'Payment Core API 대시보드',
+    name: 'SettleSpan Payment API 대시보드',
     url: 'http://localhost:5173',
     description: '프로젝트 전체 소개와 결제 생성·승인·취소 흐름을 함께 확인할 수 있습니다.',
   },
@@ -663,21 +663,21 @@ onMounted(async () => {
           <div class="timeline-item">
             <div class="timeline-dot"></div>
             <div>
-              <strong>1. Payment Core API</strong>
+              <strong>1. SettleSpan Payment API</strong>
               <p>Payment Demo에서 결제를 생성하고 승인·취소까지 진행하면서, 사용자의 요청이 어떤 식으로 처리되는지 확인할 수 있습니다.</p>
             </div>
           </div>
           <div class="timeline-item">
             <div class="timeline-dot"></div>
             <div>
-              <strong>2. Order Settlement Async</strong>
+              <strong>2. SettleSpan Settlement</strong>
               <p>Kafka UI, Adminer, Redis Commander에서 주문·정산 이벤트가 어떻게 발행되고 저장되는지 확인할 수 있습니다.</p>
             </div>
           </div>
           <div class="timeline-item">
             <div class="timeline-dot"></div>
             <div>
-              <strong>3. Backend Observability Lab</strong>
+              <strong>3. SettleSpan Observability</strong>
               <p>Grafana와 Prometheus에서 사용자의 요청과 이벤트 처리 과정을 확인할 수 있습니다.</p>
             </div>
           </div>

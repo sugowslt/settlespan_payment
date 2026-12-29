@@ -1,1 +1,1 @@
-rootProject.name = "kotlin-payment-core-api"
+rootProject.name = "settlespan_payment"
