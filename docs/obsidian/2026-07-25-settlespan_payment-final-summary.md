@@ -2,7 +2,7 @@
 
 ## 오늘 마무리
 
-[[week1-issues]] 기준 NEXT-26까지 완료했습니다. 내부 운영 API의 token 검증을 공통화했고, 아웃박스 발행·재등록과 웹훅 replay 결과를 traceId와 함께 감사 이력으로 남기도록 정리했습니다. 운영 환경은 `prod` 프로파일에서 schema 검증, Toss provider, outbox worker 설정을 분리했습니다.
+[[week1-issues]] 기준 NEXT-26까지 완료했습니다. 내부 운영 API의 token 검증을 공통화했고, 아웃박스 발행·재등록과 웹훅 replay 결과를 traceId와 함께 감사 이력으로 남기도록 정리했습니다. 운영 환경은 `prod` 프로파일에서 schema 검증, 외부 결제사 설정, outbox worker 설정을 분리했습니다.
 
 설계 근거는 [[docs/adr/2026-07-25-internal-operations-security-audit]]에 남겼습니다. 전체 흐름은 [[README]]와 [[docs/adr/2026-07-24-project-walkthrough-dashboard]]에서 확인할 수 있습니다.
 

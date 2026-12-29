@@ -10,7 +10,7 @@ springdoc 의존성과 `/api-docs` endpoint는 이미 있었지만, controller�
 
 ## 결정
 
-- Payments, Toss Webhooks, Internal Webhook Operations, Internal Outbox Operations, Internal Audit로 OpenAPI tag를 나눕니다.
+- Payments, Payment Webhooks, Internal Webhook Operations, Internal Outbox Operations, Internal Audit로 OpenAPI tag를 나눕니다.
 - 승인·취소·cursor 조회·웹훅 replay·아웃박스 재시도 등 핵심 endpoint에 요약과 처리 의도를 기록합니다.
 - 문서 제목·버전·설명은 애플리케이션 설정 bean으로 고정합니다.
 - `/api-docs` 응답에서 문서 제목, 버전, 결제 목록, 승인, 아웃박스 재시도 경로를 통합 테스트로 검증합니다.
@@ -22,10 +22,10 @@ springdoc 의존성과 `/api-docs` endpoint는 이미 있었지만, controller�
 ## 검증
 
 - `PaymentControllerIntegrationTest`: 35개 성공, 실패 0개, 오류 0개, skipped 0개
-- OpenAPI title: `Kotlin Payment Core API`
+- OpenAPI title: `SettleSpan Payment API`
 - OpenAPI version: `v1`
 - 결제 목록·승인·아웃박스 재시도 경로와 operation summary 확인
 
 ## 제약
 
-이번 변경은 문서 계약 정리이며 실제 Toss API, 실결제, Kafka, 클라우드 DB, 유료 서비스는 사용하지 않았습니다.
+이번 변경은 문서 계약 정리이며 실제 PG API, 실결제, Kafka, 클라우드 DB, 유료 서비스는 사용하지 않았습니다.

@@ -1,4 +1,4 @@
-# Project1 Domain Scope (Payment Core API)
+# Project1 Domain Scope (SettleSpan Payment API)
 
 ## 1) 도메인 선택
 - 선택 도메인: Payment

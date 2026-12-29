@@ -15,7 +15,7 @@
 - 감사 이벤트에는 작업명, 대상 식별자, 결과, traceId, 오류 요약, 생성 시각을 저장합니다.
 - 감사 기록은 `REQUIRES_NEW` 트랜잭션으로 저장해 운영 작업이 실패해도 실패 이력이 남도록 합니다.
 - 최근 50개 감사 이력은 같은 token으로 보호된 `/api/v1/internal/audit-events`에서 조회합니다.
-- `prod` 프로파일은 JPA schema를 `validate`로 고정하고, Toss provider·outbox worker를 운영 기본값으로 사용합니다. replay token은 환경변수로만 주입하며 로컬 기본 token을 사용하지 않습니다.
+- `prod` 프로파일은 JPA schema를 `validate`로 고정하고, 외부 결제사 설정·outbox worker를 운영 기본값으로 사용합니다. replay token은 환경변수로만 주입하며 로컬 기본 token을 사용하지 않습니다.
 
 ## Alternatives
 

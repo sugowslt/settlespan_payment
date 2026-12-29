@@ -6,7 +6,7 @@
 
 ## Context
 
-승인 API의 Redis 보조 멱등성 계층, MySQL cursor 조회, outbox worker, health endpoint, 내부 운영 token 검증, Docker 실행 경계를 각각 구현한 뒤 같은 로컬 환경에서 재현 가능한 검증 근거가 필요했습니다. 실제 Toss API, Kafka, 클라우드 DB, 실결제는 이번 범위에 포함하지 않았습니다.
+승인 API의 Redis 보조 멱등성 계층, MySQL cursor 조회, outbox worker, health endpoint, 내부 운영 token 검증, Docker 실행 경계를 각각 구현한 뒤 같은 로컬 환경에서 재현 가능한 검증 근거가 필요했습니다. 실제 PG API, Kafka, 클라우드 DB, 실결제는 이번 범위에 포함하지 않았습니다.
 
 ## Decisions
 
@@ -47,6 +47,6 @@ JDK 단계에서 wrapper로 `bootJar`를 생성하고 JRE 단계에는 실행 ja
 
 ## Constraints
 
-- 실제 Toss secret key와 Toss API, 실결제, Kafka, 클라우드·외부 유료 서비스는 사용하지 않았습니다.
+- 실제 PG secret key와 PG API, 실결제, Kafka, 클라우드·외부 유료 서비스는 사용하지 않았습니다.
 - 다중 애플리케이션 인스턴스의 실제 네트워크 부하 측정과 Redis 장애 주입은 후속 운영 환경 검증 범위입니다.
 - GitHub Actions 실행과 GitHub push는 수행하지 않았습니다.

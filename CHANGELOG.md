@@ -15,14 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 승인 경로에 비관적 쓰기 잠금을 적용해 동시 승인 경합 제어
 - MySQL 기준 서로 다른 승인 키의 동시 요청 통합 테스트 추가
 - `PaymentGateway` 경계와 로컬 fake provider 추가
-- Toss confirm HTTP adapter와 Basic 인증·타임아웃·재시도 설정 추가
+- provider confirm HTTP adapter와 Basic 인증·타임아웃·재시도 설정 추가
 - PG 승인 거절·일시 장애 오류 분류 및 응답 코드 추가
-- Toss 결제 상태 웹훅 수신·중복 방지·상태 보정 처리 추가
+- 결제 상태 웹훅 수신·중복 방지·상태 보정 처리 추가
 - 웹훅 원문 재처리 endpoint와 보호된 처리 지표 endpoint 추가
 - 결제 변경 이벤트 트랜잭션 아웃박스와 로컬 운영 대시보드 추가
 - 아웃박스 publisher 실패 시 재시도·최종 실패 상태와 오류 기록 추가
 - `FAILED` 아웃박스 이벤트 수동 재처리 endpoint와 대시보드 조작 추가
-- Toss 결제 취소 gateway 경계와 HTTP adapter mock 검증 추가
+- PG 결제 취소 gateway 경계와 HTTP adapter mock 검증 추가
 - 결제 취소 API `Idempotency-Key` 저장·재사용·충돌 처리 추가
 - 부분 취소 금액 검증과 `payment_cancellations` 취소 이력 저장 추가
 - 설정 가능한 아웃박스 scheduled worker와 DB 행 잠금 기반 동시 실행 방지 추가
@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MySQL 8.0·Redis 로컬 검증용 Compose 파일과 compose/부하 테스트 CI 정적 검사 추가
 - 운영 대시보드에서 최근 감사 이력을 조회하는 화면 추가
 - 백엔드 기능별 처리 과정을 실제 localhost API로 보여주는 프로젝트 Walkthrough 대시보드 추가
-- Toss gateway의 4xx 거절·timeout 일시 장애 분류와 재시도 회귀 테스트 추가
+- Payment gateway의 4xx 거절·timeout 일시 장애 분류와 재시도 회귀 테스트 추가
 - Redis 승인 guard 선행 처리와 운영 health endpoint 추가
 - 내부 운영 token 길이 제한과 Docker multi-stage 실행 이미지 추가
 - Compose API·MySQL·Redis 통합 실행과 최종 walkthrough 검증 기록 추가

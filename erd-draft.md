@@ -1,4 +1,4 @@
-# Project1 ERD Draft (Payment Core API)
+# Project1 ERD Draft (SettleSpan Payment API)
 
 ## 1) 엔티티 개요
 

@@ -1,8 +1,8 @@
-# ADR: Toss gateway 장애 분류 계약
+# ADR: Payment gateway 장애 분류 계약
 
 - 상태: Accepted
 - 날짜: 2026-07-29
-- 범위: Toss 승인·취소 adapter의 HTTP 오류 분류와 재시도 검증
+- 범위: PG 승인·취소 adapter의 HTTP 오류 분류와 재시도 검증
 
 ## 배경
 
@@ -10,10 +10,10 @@
 
 ## 결정
 
-- Toss 4xx 응답은 `PaymentGatewayRejectedException`으로 분류하고 재시도하지 않습니다.
-- Toss 5xx와 네트워크 timeout은 설정된 최대 재시도 횟수까지 다시 요청한 뒤 `PaymentGatewayUnavailableException`으로 분류합니다.
+- PG 4xx 응답은 `PaymentGatewayRejectedException`으로 분류하고 재시도하지 않습니다.
+- PG 5xx와 네트워크 timeout은 설정된 최대 재시도 횟수까지 다시 요청한 뒤 `PaymentGatewayUnavailableException`으로 분류합니다.
 - 승인·취소 요청에는 기존 idempotency key를 유지해 재시도 요청의 중복 처리 위험을 낮춥니다.
-- 실제 Toss API나 secret key 없이 `MockRestServiceServer`로 HTTP 계약을 검증합니다.
+- 실제 PG API나 secret key 없이 `MockRestServiceServer`로 HTTP 계약을 검증합니다.
 
 ## 선택 이유
 
@@ -26,4 +26,4 @@
 - 4xx 거절 시 요청 1회만 발생하는지 확인했습니다.
 - timeout은 설정된 1회 재시도 후 일시 장애로 변환되는지 확인했습니다.
 - H2와 Compose MySQL·Redis `prod` 전체 테스트는 각각 69개 성공했습니다.
-- 실제 Toss endpoint, 네트워크 상태, provider별 error code 정책은 별도 sandbox 승인 후 검증해야 합니다.
+- 실제 PG endpoint, 네트워크 상태, provider별 error code 정책은 별도 sandbox 승인 후 검증해야 합니다.
