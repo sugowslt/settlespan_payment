@@ -16,7 +16,7 @@ class HttpPaymentGatewayConfigurationTest {
         .withInitializer(ConfigDataApplicationContextInitializer())
         .withUserConfiguration(GatewayBinding::class.java, HttpPaymentGatewayConfiguration::class.java)
         .withBean(RestClient.Builder::class.java, Supplier { RestClient.builder() })
-        .withPropertyValues("PAYMENT_GATEWAY_PROVIDER=http")
+        .withPropertyValues("payment.gateway.provider=http")
 
     @Test
     fun `http gateway requires an explicit HTTPS endpoint`() {
