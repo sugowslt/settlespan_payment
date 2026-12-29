@@ -3,7 +3,7 @@ package com.sugowslt.paymentcoreapi.service
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sugowslt.paymentcoreapi.controller.dto.PaymentWebhookMetricsResponse
 import com.sugowslt.paymentcoreapi.controller.dto.PaymentWebhookResponse
-import com.sugowslt.paymentcoreapi.controller.dto.TossPaymentStatusWebhookRequest
+import com.sugowslt.paymentcoreapi.controller.dto.PaymentStatusWebhookRequest
 import com.sugowslt.paymentcoreapi.entity.PaymentStatus
 import com.sugowslt.paymentcoreapi.entity.PaymentCancellation
 import com.sugowslt.paymentcoreapi.entity.PaymentWebhookEvent
@@ -28,9 +28,9 @@ class PaymentWebhookService(
 ) {
 
     @Transactional
-    fun handleTossPaymentStatusChanged(
+    fun handlePaymentStatusChanged(
         transmissionId: String,
-        request: TossPaymentStatusWebhookRequest,
+        request: PaymentStatusWebhookRequest,
     ): PaymentWebhookResponse {
         val normalizedTransmissionId = transmissionId.trim()
         if (normalizedTransmissionId.isBlank()) {
@@ -66,7 +66,7 @@ class PaymentWebhookService(
         }
 
         val request = try {
-            objectMapper.readValue(event.payload, TossPaymentStatusWebhookRequest::class.java)
+            objectMapper.readValue(event.payload, PaymentStatusWebhookRequest::class.java)
         } catch (ex: Exception) {
             throw InvalidWebhookException("stored webhook payload cannot be parsed")
         }
@@ -93,7 +93,7 @@ class PaymentWebhookService(
 
     private fun applyEvent(
         event: PaymentWebhookEvent,
-        request: TossPaymentStatusWebhookRequest,
+        request: PaymentStatusWebhookRequest,
         replay: Boolean,
     ): PaymentWebhookResponse {
         if (request.eventType != "PAYMENT_STATUS_CHANGED") {
@@ -148,7 +148,7 @@ class PaymentWebhookService(
                             paymentId = payment.id,
                             cancellationIdempotencyKey = cancellationKey,
                             cancelAmount = remainingAmount,
-                            cancelReason = "Toss status webhook",
+                            cancelReason = "Payment status webhook",
                         ),
                     )
                     paymentOutboxService.enqueueCancellation(

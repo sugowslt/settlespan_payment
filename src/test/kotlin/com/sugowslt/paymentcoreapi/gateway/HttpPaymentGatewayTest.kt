@@ -22,14 +22,14 @@ import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 
-class TossPaymentGatewayTest {
+class HttpPaymentGatewayTest {
 
     @Test
-    fun `approve sends Toss confirm request with basic auth and idempotency key`() {
+    fun `approve sends provider confirm request with basic auth and idempotency key`() {
         val builder = RestClient.builder().baseUrl("http://localhost")
         val server = MockRestServiceServer.bindTo(builder).build()
-        val gateway = TossPaymentGateway(
-            properties = TossPaymentGatewayProperties(
+        val gateway = HttpPaymentGateway(
+            properties = HttpPaymentGatewayProperties(
                 baseUrl = "http://localhost",
                 secretKey = "test_sk_example",
                 maxRetries = 0,
@@ -46,7 +46,7 @@ class TossPaymentGatewayTest {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(content().json("""
                 {
-                  "paymentKey": "toss-payment-key-1",
+                  "paymentKey": "test-payment-key-1",
                   "orderId": "101",
                   "amount": 1200.50
                 }
@@ -55,7 +55,7 @@ class TossPaymentGatewayTest {
                 withSuccess(
                     """
                     {
-                      "paymentKey": "toss-payment-key-1",
+                      "paymentKey": "test-payment-key-1",
                       "status": "DONE"
                     }
                     """.trimIndent(),
@@ -70,11 +70,11 @@ class TossPaymentGatewayTest {
                 amount = BigDecimal("1200.50"),
                 method = PaymentMethod.CARD,
                 approvalIdempotencyKey = "approval-key-1",
-                paymentKey = "toss-payment-key-1",
+                paymentKey = "test-payment-key-1",
             ),
         )
 
-        assertEquals("toss-payment-key-1", result.providerTransactionId)
+        assertEquals("test-payment-key-1", result.providerTransactionId)
         server.verify()
     }
 
@@ -82,8 +82,8 @@ class TossPaymentGatewayTest {
     fun `approve retries one time on server error`() {
         val builder = RestClient.builder().baseUrl("http://localhost")
         val server = MockRestServiceServer.bindTo(builder).build()
-        val gateway = TossPaymentGateway(
-            properties = TossPaymentGatewayProperties(
+        val gateway = HttpPaymentGateway(
+            properties = HttpPaymentGatewayProperties(
                 baseUrl = "http://localhost",
                 secretKey = "test_sk_example",
                 maxRetries = 1,
@@ -96,7 +96,7 @@ class TossPaymentGatewayTest {
             amount = BigDecimal("2000.00"),
             method = PaymentMethod.CARD,
             approvalIdempotencyKey = "approval-key-2",
-            paymentKey = "toss-payment-key-2",
+            paymentKey = "test-payment-key-2",
         )
 
         repeat(1) {
@@ -107,14 +107,14 @@ class TossPaymentGatewayTest {
         server.expect(requestTo("http://localhost/v1/payments/confirm"))
             .andRespond(
                 withSuccess(
-                    "{\"paymentKey\":\"toss-payment-key-2\",\"status\":\"DONE\"}",
+                    "{\"paymentKey\":\"test-payment-key-2\",\"status\":\"DONE\"}",
                     MediaType.APPLICATION_JSON,
                 ),
             )
 
         val result = gateway.approve(request)
 
-        assertEquals("toss-payment-key-2", result.providerTransactionId)
+        assertEquals("test-payment-key-2", result.providerTransactionId)
         server.verify()
     }
 
@@ -122,8 +122,8 @@ class TossPaymentGatewayTest {
     fun `approve maps client error to rejection without retry`() {
         val builder = RestClient.builder().baseUrl("http://localhost")
         val server = MockRestServiceServer.bindTo(builder).build()
-        val gateway = TossPaymentGateway(
-            properties = TossPaymentGatewayProperties(
+        val gateway = HttpPaymentGateway(
+            properties = HttpPaymentGatewayProperties(
                 baseUrl = "http://localhost",
                 secretKey = "test_sk_example",
                 maxRetries = 3,
@@ -143,7 +143,7 @@ class TossPaymentGatewayTest {
                     amount = BigDecimal("6000.00"),
                     method = PaymentMethod.CARD,
                     approvalIdempotencyKey = "approval-key-6",
-                    paymentKey = "toss-payment-key-6",
+                    paymentKey = "test-payment-key-6",
                 ),
             )
         }
@@ -155,8 +155,8 @@ class TossPaymentGatewayTest {
     fun `approve maps timeout to unavailable after configured retries`() {
         val builder = RestClient.builder().baseUrl("http://localhost")
         val server = MockRestServiceServer.bindTo(builder).build()
-        val gateway = TossPaymentGateway(
-            properties = TossPaymentGatewayProperties(
+        val gateway = HttpPaymentGateway(
+            properties = HttpPaymentGatewayProperties(
                 baseUrl = "http://localhost",
                 secretKey = "test_sk_example",
                 maxRetries = 1,
@@ -169,7 +169,7 @@ class TossPaymentGatewayTest {
             amount = BigDecimal("7000.00"),
             method = PaymentMethod.CARD,
             approvalIdempotencyKey = "approval-key-7",
-            paymentKey = "toss-payment-key-7",
+            paymentKey = "test-payment-key-7",
         )
 
         repeat(2) {
@@ -189,8 +189,8 @@ class TossPaymentGatewayTest {
     fun `approve rejects before making a request when payment key is missing`() {
         val builder = RestClient.builder().baseUrl("http://localhost")
         val server = MockRestServiceServer.bindTo(builder).build()
-        val gateway = TossPaymentGateway(
-            properties = TossPaymentGatewayProperties(
+        val gateway = HttpPaymentGateway(
+            properties = HttpPaymentGatewayProperties(
                 baseUrl = "http://localhost",
                 secretKey = "test_sk_example",
             ),
@@ -213,11 +213,11 @@ class TossPaymentGatewayTest {
     }
 
     @Test
-    fun `cancel sends Toss cancellation request with reason and idempotency key`() {
+    fun `cancel sends provider cancellation request with reason and idempotency key`() {
         val builder = RestClient.builder().baseUrl("http://localhost")
         val server = MockRestServiceServer.bindTo(builder).build()
-        val gateway = TossPaymentGateway(
-            properties = TossPaymentGatewayProperties(
+        val gateway = HttpPaymentGateway(
+            properties = HttpPaymentGatewayProperties(
                 baseUrl = "http://localhost",
                 secretKey = "test_sk_example",
                 maxRetries = 0,
@@ -227,7 +227,7 @@ class TossPaymentGatewayTest {
                 .build(),
         )
 
-        server.expect(requestTo("http://localhost/v1/payments/toss-payment-key-4/cancel"))
+        server.expect(requestTo("http://localhost/v1/payments/test-payment-key-4/cancel"))
             .andExpect(method(org.springframework.http.HttpMethod.POST))
             .andExpect(header(HttpHeaders.AUTHORIZATION, basicAuth("test_sk_example")))
             .andExpect(header("Idempotency-Key", "cancel-key-4"))
@@ -242,7 +242,7 @@ class TossPaymentGatewayTest {
                 withSuccess(
                     """
                     {
-                      "paymentKey": "toss-payment-key-4",
+                      "paymentKey": "test-payment-key-4",
                       "status": "CANCELED",
                       "cancels": [{"transactionKey": "cancel-tx-4"}]
                     }
@@ -254,7 +254,7 @@ class TossPaymentGatewayTest {
         val result = gateway.cancel(
             PaymentGatewayCancellationRequest(
                 paymentId = 4,
-                providerTransactionId = "toss-payment-key-4",
+                providerTransactionId = "test-payment-key-4",
                 cancelReason = "customer request",
                 cancelAmount = BigDecimal("3000.00"),
                 cancellationIdempotencyKey = "cancel-key-4",
@@ -269,8 +269,8 @@ class TossPaymentGatewayTest {
     fun `cancel rejects before making a request when provider transaction id is missing`() {
         val builder = RestClient.builder().baseUrl("http://localhost")
         val server = MockRestServiceServer.bindTo(builder).build()
-        val gateway = TossPaymentGateway(
-            properties = TossPaymentGatewayProperties(
+        val gateway = HttpPaymentGateway(
+            properties = HttpPaymentGatewayProperties(
                 baseUrl = "http://localhost",
                 secretKey = "test_sk_example",
             ),

@@ -99,11 +99,11 @@ export async function approvePayment(paymentId, idempotencyKey) {
 }
 
 export async function sendPaymentStatusWebhook(payload, transmissionId) {
-  return requestJson('/api/v1/webhooks/toss/payments', {
+  return requestJson('/api/v1/webhooks/payments', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'tosspayments-webhook-transmission-id': transmissionId,
+      'X-Webhook-Transmission-Id': transmissionId,
     },
     body: JSON.stringify(payload),
   }, '결제 웹훅 처리')

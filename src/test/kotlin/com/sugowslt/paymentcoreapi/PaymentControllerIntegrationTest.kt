@@ -74,9 +74,10 @@ class PaymentControllerIntegrationTest(
     fun `openapi exposes payment lifecycle contract`() {
         mockMvc.perform(get("/api-docs"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.info.title").value("Kotlin Payment Core API"))
+            .andExpect(jsonPath("$.info.title").value("SettleSpan Payment API"))
             .andExpect(jsonPath("$.info.version").value("v1"))
             .andExpect(jsonPath("$.paths['/api/v1/payments']").exists())
+            .andExpect(jsonPath("$.paths['/api/v1/webhooks/payments'].post.parameters[0].name").value("X-Webhook-Transmission-Id"))
             .andExpect(jsonPath("$.paths['/api/v1/payments/{paymentId}/approve'].post.summary").value("결제 승인"))
             .andExpect(jsonPath("$.paths['/api/v1/internal/outbox/{eventId}/retry'].post.summary").value("실패 아웃박스 재시도"))
     }
@@ -735,7 +736,7 @@ class PaymentControllerIntegrationTest(
     }
 
     @Test
-    fun `Toss payment status webhook approves pending payment and ignores duplicate transmission`() {
+    fun `provider payment status webhook approves pending payment and ignores duplicate transmission`() {
         val requestBody =
             """
             {
@@ -762,7 +763,7 @@ class PaymentControllerIntegrationTest(
               "eventType": "PAYMENT_STATUS_CHANGED",
               "createdAt": "2026-07-24T18:00:00.000000",
               "data": {
-                "paymentKey": "toss-payment-key-8101",
+                "paymentKey": "test-payment-key-8101",
                 "orderId": "8101",
                 "status": "DONE"
               }
@@ -770,13 +771,13 @@ class PaymentControllerIntegrationTest(
             """.trimIndent()
 
         mockMvc.perform(
-            post("/api/v1/webhooks/toss/payments")
-                .header("tosspayments-webhook-transmission-id", "transmission-8101"),
+            post("/api/v1/webhooks/payments")
+                .header("X-Webhook-Transmission-Id", "transmission-8101"),
         ).andExpect(status().isBadRequest)
 
         mockMvc.perform(
-            post("/api/v1/webhooks/toss/payments")
-                .header("tosspayments-webhook-transmission-id", "transmission-8101")
+            post("/api/v1/webhooks/payments")
+                .header("X-Webhook-Transmission-Id", "transmission-8101")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(webhookBody),
         )
@@ -788,8 +789,8 @@ class PaymentControllerIntegrationTest(
             .andExpect(jsonPath("$.status").value("APPROVED"))
 
         mockMvc.perform(
-            post("/api/v1/webhooks/toss/payments")
-                .header("tosspayments-webhook-transmission-id", "transmission-8101")
+            post("/api/v1/webhooks/payments")
+                .header("X-Webhook-Transmission-Id", "transmission-8101")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(webhookBody),
         )
@@ -798,7 +799,7 @@ class PaymentControllerIntegrationTest(
     }
 
     @Test
-    fun `Toss expired payment status webhook marks pending payment as failed`() {
+    fun `provider expired payment status webhook marks pending payment as failed`() {
         val requestBody =
             """
             {
@@ -825,7 +826,7 @@ class PaymentControllerIntegrationTest(
               "eventType": "PAYMENT_STATUS_CHANGED",
               "createdAt": "2026-07-24T18:01:00.000000",
               "data": {
-                "paymentKey": "toss-payment-key-8102",
+                "paymentKey": "test-payment-key-8102",
                 "orderId": "8102",
                 "status": "EXPIRED"
               }
@@ -833,8 +834,8 @@ class PaymentControllerIntegrationTest(
             """.trimIndent()
 
         mockMvc.perform(
-            post("/api/v1/webhooks/toss/payments")
-                .header("tosspayments-webhook-transmission-id", "transmission-8102")
+            post("/api/v1/webhooks/payments")
+                .header("X-Webhook-Transmission-Id", "transmission-8102")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(webhookBody),
         )
@@ -847,7 +848,7 @@ class PaymentControllerIntegrationTest(
     }
 
     @Test
-    fun `Toss webhook returns 400 when transmission id is missing`() {
+    fun `provider webhook returns 400 when transmission id is missing`() {
         val webhookBody =
             """
             {
@@ -861,7 +862,7 @@ class PaymentControllerIntegrationTest(
             """.trimIndent()
 
         mockMvc.perform(
-            post("/api/v1/webhooks/toss/payments")
+            post("/api/v1/webhooks/payments")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(webhookBody),
         )
@@ -878,7 +879,7 @@ class PaymentControllerIntegrationTest(
               "eventType": "PAYMENT_STATUS_CHANGED",
               "createdAt": "2026-07-24T18:03:00.000000",
               "data": {
-                "paymentKey": "toss-payment-key-8110",
+                "paymentKey": "test-payment-key-8110",
                 "orderId": "8110",
                 "status": "DONE"
               }
@@ -886,8 +887,8 @@ class PaymentControllerIntegrationTest(
             """.trimIndent()
 
         mockMvc.perform(
-            post("/api/v1/webhooks/toss/payments")
-                .header("tosspayments-webhook-transmission-id", transmissionId)
+            post("/api/v1/webhooks/payments")
+                .header("X-Webhook-Transmission-Id", transmissionId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(webhookBody),
         )
@@ -1008,7 +1009,7 @@ class PaymentControllerIntegrationTest(
               "eventType": "PAYMENT_STATUS_CHANGED",
               "createdAt": "2026-07-24T18:05:00.000000",
               "data": {
-                "paymentKey": "toss-payment-key-8115",
+                "paymentKey": "test-payment-key-8115",
                 "orderId": "8115",
                 "status": "DONE"
               }
@@ -1016,8 +1017,8 @@ class PaymentControllerIntegrationTest(
             """.trimIndent()
 
         mockMvc.perform(
-            post("/api/v1/webhooks/toss/payments")
-                .header("tosspayments-webhook-transmission-id", transmissionId)
+            post("/api/v1/webhooks/payments")
+                .header("X-Webhook-Transmission-Id", transmissionId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(webhookBody),
         ).andExpect(status().isOk)

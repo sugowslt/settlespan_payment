@@ -16,7 +16,7 @@ spring:
 
 payment:
   gateway:
-    provider: ${PAYMENT_GATEWAY_PROVIDER:toss}
+    provider: ${PAYMENT_GATEWAY_PROVIDER:http}
   webhook:
     # 운영에서는 반드시 환경변수로 주입하고, 로컬 기본 token을 사용하지 않습니다.
     replay-token: ${PAYMENT_WEBHOOK_REPLAY_TOKEN:}

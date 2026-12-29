@@ -37,6 +37,8 @@ import java.util.concurrent.TimeUnit
     properties = [
         "payment.outbox.worker.enabled=false",
         "payment.gateway.provider=local",
+        "PAYMENT_WEBHOOK_PATH=/api/v1/webhooks/provider/payments",
+        "PAYMENT_WEBHOOK_TRANSMISSION_HEADER=Provider-Delivery-Id",
         "payment.idempotency.redis.enabled=false",
         "payment.webhook.replay-token=local-dashboard-replay-token",
         "spring.datasource.url=jdbc:h2:mem:approval_payment_test;MODE=MySQL;DB_CLOSE_DELAY=-1",
@@ -388,8 +390,8 @@ class ApprovalSettlementOperationsTest {
         }.andReturn().response.contentAsString.let { mapper.readTree(it)[0] }
 
     private fun cancellationWebhook(orderId: Int, transmissionId: String, expected: String) {
-        mvc.post("/api/v1/webhooks/toss/payments") {
-            header("tosspayments-webhook-transmission-id", transmissionId)
+        mvc.post("/api/v1/webhooks/provider/payments") {
+            header("Provider-Delivery-Id", transmissionId)
             contentType = MediaType.APPLICATION_JSON
             content = """
                 {

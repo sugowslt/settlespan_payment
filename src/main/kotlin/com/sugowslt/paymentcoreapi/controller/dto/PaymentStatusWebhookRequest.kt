@@ -3,14 +3,14 @@ package com.sugowslt.paymentcoreapi.controller.dto
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-data class TossPaymentStatusWebhookRequest(
+data class PaymentStatusWebhookRequest(
     val eventType: String,
     val createdAt: String,
-    val data: TossPaymentStatusWebhookData,
+    val data: PaymentStatusWebhookData,
 )
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-data class TossPaymentStatusWebhookData(
+data class PaymentStatusWebhookData(
     val paymentKey: String? = null,
     val orderId: String? = null,
     val status: String,

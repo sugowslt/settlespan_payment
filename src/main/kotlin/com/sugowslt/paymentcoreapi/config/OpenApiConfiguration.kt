@@ -13,7 +13,7 @@ class OpenApiConfiguration {
         OpenAPI()
             .info(
                 Info()
-                    .title("Kotlin Payment Core API")
+                    .title("SettleSpan Payment API")
                     .version("v1")
                     .description(
                         "결제 생성·조회·승인·취소와 웹훅 보정, 트랜잭션 아웃박스 흐름을 검증하는 결제 코어 API입니다.",

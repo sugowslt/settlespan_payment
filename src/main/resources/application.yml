@@ -4,7 +4,7 @@
 
 spring:
   application:
-    name: kotlin-payment-core-api
+    name: settlespan_payment
   lifecycle:
     timeout-per-shutdown-phase: 20s
   datasource:
@@ -45,13 +45,15 @@ springdoc:
 payment:
   gateway:
     provider: ${PAYMENT_GATEWAY_PROVIDER:local}
-    toss:
-      base-url: ${TOSS_PAYMENT_BASE_URL:https://api.tosspayments.com}
-      secret-key: ${TOSS_PAYMENT_SECRET_KEY:}
-      connect-timeout-ms: ${TOSS_PAYMENT_CONNECT_TIMEOUT_MS:1000}
-      read-timeout-ms: ${TOSS_PAYMENT_READ_TIMEOUT_MS:3000}
-      max-retries: ${TOSS_PAYMENT_MAX_RETRIES:1}
+    http:
+      base-url: ${PAYMENT_GATEWAY_BASE_URL:}
+      secret-key: ${PAYMENT_GATEWAY_SECRET_KEY:}
+      connect-timeout-ms: ${PAYMENT_GATEWAY_CONNECT_TIMEOUT_MS:1000}
+      read-timeout-ms: ${PAYMENT_GATEWAY_READ_TIMEOUT_MS:3000}
+      max-retries: ${PAYMENT_GATEWAY_MAX_RETRIES:1}
   webhook:
+    path: ${PAYMENT_WEBHOOK_PATH:/api/v1/webhooks/payments}
+    transmission-header: ${PAYMENT_WEBHOOK_TRANSMISSION_HEADER:X-Webhook-Transmission-Id}
     # 로컬 대시보드 확인용 기본값입니다. 운영 환경에서는 반드시 환경변수로 교체합니다.
     replay-token: ${PAYMENT_WEBHOOK_REPLAY_TOKEN:local-dashboard-replay-token}
     max-token-length: ${PAYMENT_WEBHOOK_REPLAY_TOKEN_MAX_LENGTH:256}

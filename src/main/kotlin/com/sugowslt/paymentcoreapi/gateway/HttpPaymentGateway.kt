@@ -7,8 +7,8 @@ import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
 
-class TossPaymentGateway(
-    properties: TossPaymentGatewayProperties,
+class HttpPaymentGateway(
+    properties: HttpPaymentGatewayProperties,
     private val restClient: RestClient,
 ) : PaymentGateway {
 
@@ -16,7 +16,7 @@ class TossPaymentGateway(
 
     override fun approve(request: PaymentGatewayApprovalRequest): PaymentGatewayApprovalResult {
         val paymentKey = request.paymentKey?.takeUnless { it.isBlank() }
-            ?: throw PaymentGatewayRequestException("Payment-Key header is required for Toss gateway")
+            ?: throw PaymentGatewayRequestException("Payment-Key header is required for the payment gateway")
 
         var retryCount = 0
         while (true) {
@@ -26,19 +26,19 @@ class TossPaymentGateway(
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("Idempotency-Key", request.approvalIdempotencyKey)
                     .body(
-                        TossConfirmRequest(
+                        ProviderConfirmRequest(
                             paymentKey = paymentKey,
                             orderId = request.orderId.toString(),
                             amount = request.amount,
                         ),
                     )
                     .retrieve()
-                    .body(TossConfirmResponse::class.java)
-                    ?: throw PaymentGatewayUnavailableException("Toss gateway returned an empty response")
+                    .body(ProviderConfirmResponse::class.java)
+                    ?: throw PaymentGatewayUnavailableException("Payment gateway returned an empty response")
 
                 if (response.status != "DONE") {
                     throw PaymentGatewayRejectedException(
-                        "Toss gateway did not complete payment. status=${response.status}",
+                        "Payment gateway did not complete payment. status=${response.status}",
                     )
                 }
 
@@ -49,18 +49,18 @@ class TossPaymentGateway(
                 throw ex
             } catch (ex: RestClientResponseException) {
                 if (ex.statusCode.is4xxClientError) {
-                    throw PaymentGatewayRejectedException("Toss gateway rejected payment: ${ex.statusCode.value()}")
+                    throw PaymentGatewayRejectedException("Payment gateway rejected payment: ${ex.statusCode.value()}")
                 }
                 if (retryCount >= maxRetries) {
                     throw PaymentGatewayUnavailableException(
-                        "Toss gateway server error after retries: ${ex.statusCode.value()}",
+                        "Payment gateway server error after retries: ${ex.statusCode.value()}",
                         ex,
                     )
                 }
                 retryCount++
             } catch (ex: ResourceAccessException) {
                 if (retryCount >= maxRetries) {
-                    throw PaymentGatewayUnavailableException("Toss gateway request timed out after retries", ex)
+                    throw PaymentGatewayUnavailableException("Payment gateway request timed out after retries", ex)
                 }
                 retryCount++
             }
@@ -69,10 +69,10 @@ class TossPaymentGateway(
 
     override fun cancel(request: PaymentGatewayCancellationRequest): PaymentGatewayCancellationResult {
         val paymentKey = request.providerTransactionId?.trim()?.takeUnless { it.isNullOrBlank() }
-            ?: throw PaymentGatewayRequestException("provider transaction id is required for Toss cancellation")
+            ?: throw PaymentGatewayRequestException("provider transaction id is required for provider cancellation")
         val cancelReason = request.cancelReason.trim()
         if (cancelReason.isBlank()) {
-            throw PaymentGatewayRequestException("cancel reason is required for Toss cancellation")
+            throw PaymentGatewayRequestException("cancel reason is required for provider cancellation")
         }
 
         var retryCount = 0
@@ -83,14 +83,14 @@ class TossPaymentGateway(
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("Idempotency-Key", request.cancellationIdempotencyKey)
                     .body(
-                        TossCancelRequest(
+                        ProviderCancelRequest(
                             cancelReason = cancelReason,
                             cancelAmount = request.cancelAmount,
                         ),
                     )
                     .retrieve()
-                    .body(TossCancelResponse::class.java)
-                    ?: throw PaymentGatewayUnavailableException("Toss gateway returned an empty cancellation response")
+                    .body(ProviderCancelResponse::class.java)
+                    ?: throw PaymentGatewayUnavailableException("Payment gateway returned an empty cancellation response")
 
                 return PaymentGatewayCancellationResult(
                     providerCancellationId = response.cancels?.lastOrNull()?.transactionKey,
@@ -101,49 +101,49 @@ class TossPaymentGateway(
                 throw ex
             } catch (ex: RestClientResponseException) {
                 if (ex.statusCode.is4xxClientError) {
-                    throw PaymentGatewayRejectedException("Toss gateway rejected cancellation: ${ex.statusCode.value()}")
+                    throw PaymentGatewayRejectedException("Payment gateway rejected cancellation: ${ex.statusCode.value()}")
                 }
                 if (retryCount >= maxRetries) {
                     throw PaymentGatewayUnavailableException(
-                        "Toss gateway cancellation failed after retries: ${ex.statusCode.value()}",
+                        "Payment gateway cancellation failed after retries: ${ex.statusCode.value()}",
                         ex,
                     )
                 }
                 retryCount++
             } catch (ex: ResourceAccessException) {
                 if (retryCount >= maxRetries) {
-                    throw PaymentGatewayUnavailableException("Toss gateway cancellation timed out after retries", ex)
+                    throw PaymentGatewayUnavailableException("Payment gateway cancellation timed out after retries", ex)
                 }
                 retryCount++
             }
         }
     }
 
-    private data class TossConfirmRequest(
+    private data class ProviderConfirmRequest(
         val paymentKey: String,
         val orderId: String,
         val amount: java.math.BigDecimal,
     )
 
-    private data class TossConfirmResponse(
+    private data class ProviderConfirmResponse(
         val paymentKey: String,
         val status: String,
         @JsonProperty("approvedAt") val approvedAt: String? = null,
     )
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    private data class TossCancelRequest(
+    private data class ProviderCancelRequest(
         val cancelReason: String,
         val cancelAmount: java.math.BigDecimal? = null,
     )
 
-    private data class TossCancelResponse(
+    private data class ProviderCancelResponse(
         val paymentKey: String? = null,
         val status: String? = null,
-        val cancels: List<TossCancel>? = null,
+        val cancels: List<ProviderCancel>? = null,
     )
 
-    private data class TossCancel(
+    private data class ProviderCancel(
         val transactionKey: String? = null,
     )
 }

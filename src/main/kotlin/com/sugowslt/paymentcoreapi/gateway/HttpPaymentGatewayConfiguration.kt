@@ -5,18 +5,23 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.web.client.RestClient
+import java.net.URI
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = ["payment.gateway.provider"], havingValue = "toss")
-class TossPaymentGatewayConfiguration {
+@ConditionalOnProperty(name = ["payment.gateway.provider"], havingValue = "http")
+class HttpPaymentGatewayConfiguration {
 
     @Bean
-    fun tossPaymentGateway(
-        properties: TossPaymentGatewayProperties,
+    fun httpPaymentGateway(
+        properties: HttpPaymentGatewayProperties,
         restClientBuilder: RestClient.Builder,
     ): PaymentGateway {
+        val endpoint = URI.create(properties.baseUrl)
+        require(endpoint.scheme.equals("https", ignoreCase = true) && endpoint.host != null && endpoint.userInfo == null) {
+            "PAYMENT_GATEWAY_BASE_URL must be an HTTPS URL without credentials"
+        }
         require(properties.secretKey.isNotBlank()) {
-            "TOSS_PAYMENT_SECRET_KEY must not be blank when toss gateway is enabled"
+            "PAYMENT_GATEWAY_SECRET_KEY must not be blank for the HTTP payment gateway"
         }
 
         val requestFactory = SimpleClientHttpRequestFactory().apply {
@@ -29,6 +34,6 @@ class TossPaymentGatewayConfiguration {
             .defaultHeaders { headers -> headers.setBasicAuth(properties.secretKey, "") }
             .build()
 
-        return TossPaymentGateway(properties, restClient)
+        return HttpPaymentGateway(properties, restClient)
     }
 }

@@ -2,8 +2,8 @@ package com.sugowslt.paymentcoreapi
 
 import com.sugowslt.paymentcoreapi.controller.dto.CancelPaymentRequest
 import com.sugowslt.paymentcoreapi.controller.dto.CreatePaymentRequest
-import com.sugowslt.paymentcoreapi.controller.dto.TossPaymentStatusWebhookData
-import com.sugowslt.paymentcoreapi.controller.dto.TossPaymentStatusWebhookRequest
+import com.sugowslt.paymentcoreapi.controller.dto.PaymentStatusWebhookData
+import com.sugowslt.paymentcoreapi.controller.dto.PaymentStatusWebhookRequest
 import com.sugowslt.paymentcoreapi.entity.Payment
 import com.sugowslt.paymentcoreapi.entity.PaymentMethod
 import com.sugowslt.paymentcoreapi.entity.PaymentStatus
@@ -228,12 +228,12 @@ class PaymentLifecycleConsistencyTest(
     ).id
 
     private fun cancelByWebhook(orderId: Long, transmissionId: String, paymentKey: String? = null) =
-        webhooks.handleTossPaymentStatusChanged(
+        webhooks.handlePaymentStatusChanged(
             transmissionId,
-            TossPaymentStatusWebhookRequest(
+            PaymentStatusWebhookRequest(
                 eventType = "PAYMENT_STATUS_CHANGED",
                 createdAt = "2026-12-10T10:00:00Z",
-                data = TossPaymentStatusWebhookData(
+                data = PaymentStatusWebhookData(
                     paymentKey = paymentKey,
                     orderId = orderId.toString(),
                     status = "CANCELED",
