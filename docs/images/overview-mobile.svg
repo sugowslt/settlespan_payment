@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 454 298" width="454" height="298" role="img" aria-labelledby="title desc">
+  <title id="title">같은 결제에 승인 요청 두 건</title>
+  <desc id="desc">서로 다른 멱등키 · 동시 승인 테스트. 2건 승인 요청, 1건 200 승인, 1건 409 충돌</desc>
+  <g font-family="system-ui, -apple-system, Segoe UI, Malgun Gothic, sans-serif">
+    <rect width="454" height="298" rx="14" fill="#EFFBF6"/>
+    <rect x="28" y="27" width="10" height="10" rx="2" fill="#10B981"/>
+    <text x="48" y="38" font-size="16" font-weight="700" fill="#006B50" text-anchor="start">PAYMENT  /  API</text>
+    <text x="26" y="83" font-size="26" font-weight="700" fill="#101828" text-anchor="start">같은 결제에 승인 요청 두 건</text>
+    <text x="27" y="123" font-size="17" font-weight="500" fill="#344357" text-anchor="start">서로 다른 멱등키 · 동시 승인 테스트</text>
+    <path d="M26 150H428" stroke="#C9F3E3" stroke-width="2"/>
+    <g transform="translate(-446 144)">
+      <text x="530" y="80" font-size="34" font-weight="700" fill="#006B50" text-anchor="middle">2건</text>
+      <text x="530" y="114" font-size="17" font-weight="600" fill="#344357" text-anchor="middle">승인 요청</text>
+      <text x="599" y="79" font-size="27" font-weight="400" fill="#006B50" text-anchor="middle">=</text>
+      <text x="669" y="80" font-size="34" font-weight="700" fill="#006B50" text-anchor="middle">1건</text>
+      <text x="669" y="114" font-size="17" font-weight="600" fill="#344357" text-anchor="middle">200 승인</text>
+      <text x="738" y="79" font-size="27" font-weight="400" fill="#006B50" text-anchor="middle">+</text>
+      <text x="808" y="80" font-size="34" font-weight="700" fill="#B42333" text-anchor="middle">1건</text>
+      <text x="808" y="114" font-size="17" font-weight="600" fill="#344357" text-anchor="middle">409 충돌</text>
+    </g>
+  </g>
+</svg>

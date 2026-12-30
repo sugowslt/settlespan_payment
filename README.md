@@ -1,8 +1,32 @@
 # settlespan_payment
 
+[![CI](https://github.com/sugowslt/settlespan_payment/actions/workflows/ci.yml/badge.svg)](https://github.com/sugowslt/settlespan_payment/actions/workflows/ci.yml)
+![Kotlin](https://img.shields.io/badge/Kotlin-253249?logo=kotlin&logoColor=B7A1FF)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-253249?logo=springboot&logoColor=90D65B)
+![MySQL](https://img.shields.io/badge/MySQL-253249?logo=mysql&logoColor=83C9FB)
+
 [SettleSpan](https://github.com/sugowslt/SettleSpan)의 결제 API입니다. 승인·취소 요청과 결제 상태 웹훅을 처리합니다. 결제 상태를 바꿀 때 정산 금액과 발행할 이벤트를 같은 트랜잭션에 기록합니다.
 
-[처리 구조](#처리-구조) · [상태 전이](#상태-전이-규칙) · [실행 방법](#실행-방법) · [통합 검증](https://github.com/sugowslt/SettleSpan/blob/main/scripts/check-cancellation.mjs)
+<picture>
+  <source media="(max-width: 680px)" srcset="docs/images/overview-mobile.svg">
+  <img src="docs/images/overview.svg" alt="다른 키로 승인 요청 2건을 동시에 전송: HTTP 200과 409가 각각 1건">
+</picture>
+
+[동시 승인](#두-요청이-동시에-승인을-시도하면) · [처리 구조](#처리-구조) · [상태 전이](#상태-전이-규칙) · [실행 방법](#실행-방법) · [통합 검증](https://github.com/sugowslt/SettleSpan/blob/main/scripts/check-cancellation.mjs)
+
+## 두 요청이 동시에 승인을 시도하면
+
+같은 결제에 서로 다른 멱등키로 승인 요청이 들어오면 두 요청 모두 `PENDING`을 읽을 수 있습니다. 상태를 읽고 나중에 저장하면 뒤늦게 저장한 키가 먼저 승인한 키를 덮어쓸 수 있습니다.
+
+| [검토한 방법](docs/adr/2026-07-24-approval-concurrency-lock.md) | 같은 결제에 요청이 겹칠 때 |
+| --- | --- |
+| 애플리케이션 내부 잠금 | 서로 다른 서버로 들어온 요청은 같은 잠금을 공유하지 않습니다. |
+| 상태를 조건으로 UPDATE | 먼저 바꾼 요청만 성공합니다. 나머지 요청이 같은 키인지 구분하려면 다시 조회해야 합니다. |
+| 결제 행에 쓰기 잠금 | 앞선 요청이 끝날 때까지 기다린 뒤 승인 상태와 멱등키를 함께 확인합니다. |
+
+같은 키에는 기존 결과를 돌려주고 다른 키는 거절해야 해서 행 잠금을 택했습니다. 그만큼 같은 결제에 몰린 요청은 대기할 수 있습니다.
+
+[동시 승인 테스트](src/test/kotlin/com/sugowslt/paymentcoreapi/PaymentControllerIntegrationTest.kt)는 서로 다른 키로 두 요청을 동시에 보냅니다. 한 요청은 200, 다른 요청은 409를 받는지 확인합니다. 아웃박스에는 `PAYMENT_APPROVED`와 `SETTLEMENT_REQUESTED`가 각각 한 건만 남아야 합니다.
 
 ## 처리 구조
 
@@ -25,6 +49,17 @@ flowchart TD
     Box --> Publish
     Publish -->|"approval-settlement 프로필"| Kafka["Kafka · 승인과 취소 토픽"]
     Kafka -.->|"발행 확인 후 PUBLISHED"| Box
+
+    classDef api fill:#DBEAFE,stroke:#3976C9,color:#153565
+    class API,Service,Gateway,Sync,Publish api
+    classDef store fill:#EDE9FE,stroke:#8961CE,color:#452278
+    class Lock,DB store
+    classDef event fill:#FEF3C7,stroke:#C28B21,color:#703B09
+    class Box,Kafka event
+    classDef ok fill:#D1FAE5,stroke:#18966D,color:#064F3B
+    class Tx,Guard ok
+    classDef edge fill:#F1F5F9,stroke:#8392A6,color:#24364D
+    class Client,Local,External,Webhook,Worker edge
 ```
 
 [결제 서비스](src/main/kotlin/com/sugowslt/paymentcoreapi/service/PaymentService.kt)는 결제 행에 비관적 쓰기 잠금을 걸고 승인 상태와 멱등키를 확인합니다. Redis를 켜면 같은 결제와 키로 처리 중인 승인 요청은 DB 잠금을 기다리기 전에 `409 PAYMENT_IDEMPOTENCY_IN_PROGRESS`로 거절합니다. Redis에 연결할 수 없으면 DB에서 확인합니다.
@@ -41,7 +76,8 @@ flowchart TD
 
 수수료율 3%를 적용한 1만 원의 순정산액은 9,700원입니다. 다음 날 3천 원을 취소하면 원래 승인일의 9,700원을 바꾸지 않고 취소일에 −2,910원을 기록합니다. 같은 결제에 취소가 여러 번 발생하므로 각 조정에는 별도 취소 ID를 사용합니다.
 
-[발행기](src/main/kotlin/com/sugowslt/paymentcoreapi/settlement/KafkaApprovalSettlementPublisher.kt)는 승인 스냅샷과 취소 이벤트를 서로 다른 토픽으로 보냅니다. 브로커의 응답은 이벤트 수신 확인입니다. 정산 반영 여부는 [기준일별 대사](https://github.com/sugowslt/SettleSpan/blob/main/docs/approval-settlement.md)로 확인합니다.
+> [!NOTE]
+> [발행기](src/main/kotlin/com/sugowslt/paymentcoreapi/settlement/KafkaApprovalSettlementPublisher.kt)는 승인 스냅샷과 취소 이벤트를 서로 다른 토픽으로 보냅니다. 브로커의 응답은 이벤트 수신 확인입니다. 정산 반영 여부는 [기준일별 대사](https://github.com/sugowslt/SettleSpan/blob/main/docs/approval-settlement.md)로 확인합니다.
 
 ## 상태 전이 규칙
 
@@ -180,19 +216,23 @@ sequenceDiagram
     participant Worker as 아웃박스 Worker
     participant Kafka as Kafka
 
-    Client->>API: 결제 승인 요청
-    API->>DB: 승인 상태·기대 원장·아웃박스를 한 트랜잭션에 저장
-    DB-->>API: 커밋 완료
-    API-->>Client: 승인 응답
+    rect rgba(59, 130, 246, 0.13)
+        Client->>API: 결제 승인 요청
+        API->>DB: 승인 상태·기대 원장·아웃박스를 한 트랜잭션에 저장
+        DB-->>API: 커밋 완료
+        API-->>Client: 승인 응답
+    end
 
-    Note over Worker,Kafka: approval-settlement 프로필의 비동기 발행
-    Worker->>DB: 발행 대기 이벤트 조회
-    Worker->>Kafka: SETTLEMENT_REQUESTED 발행
-    alt 브로커가 발행을 확인
-        Kafka-->>Worker: 발행 확인
-        Worker->>DB: PUBLISHED 기록
-    else 발행 실패 또는 확인 시간 초과
-        Worker->>DB: 재시도 예약 또는 FAILED 기록
+    rect rgba(245, 158, 11, 0.13)
+        Note over Worker,Kafka: approval-settlement 프로필의 비동기 발행
+        Worker->>DB: 발행 대기 이벤트 조회
+        Worker->>Kafka: SETTLEMENT_REQUESTED 발행
+        alt 브로커가 발행을 확인
+            Kafka-->>Worker: 발행 확인
+            Worker->>DB: PUBLISHED 기록
+        else 발행 실패 또는 확인 시간 초과
+            Worker->>DB: 재시도 예약 또는 FAILED 기록
+        end
     end
 ```
 
